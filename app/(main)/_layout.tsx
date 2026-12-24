@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { AdminIcon, HomeIcon, InventoryIcon, PackageIcon, SalesIcon } from '@/components/icons';
 import { shadows } from '@/constants/designSystem';
+import { useAppContext } from '@/context/AppContext';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { useTranslation } from '@/hooks/useTranslation';
 
@@ -119,15 +120,16 @@ const useTabBarStyles = makeStyles((theme) => ({
 
 // ── Layout ───────────────────────────────────────────────────────────────────
 const tabs = [
-  { name: 'home', Icon: HomeIcon },
-  { name: 'inventory', Icon: InventoryIcon },
-  { name: 'purchases', Icon: PackageIcon },
-  { name: 'sales', Icon: SalesIcon },
-  { name: 'admin', Icon: AdminIcon },
+  { name: 'home', Icon: HomeIcon, ownerOnly: false },
+  { name: 'inventory', Icon: InventoryIcon, ownerOnly: false },
+  { name: 'purchases', Icon: PackageIcon, ownerOnly: true },
+  { name: 'sales', Icon: SalesIcon, ownerOnly: false },
+  { name: 'admin', Icon: AdminIcon, ownerOnly: true },
 ] as const;
 
 export default function MainLayout() {
   const { t } = useTranslation();
+  const { isOwner } = useAppContext();
 
   return (
     <Tabs
@@ -137,15 +139,16 @@ export default function MainLayout() {
         sceneStyle: { width: '100%', maxWidth: 720, alignSelf: 'center' },
       }}
     >
-      {tabs.map(({ name, Icon }) => (
-        <Tabs.Screen
-          key={name}
-          name={name}
-          options={{
-            title: t(name),
-            tabBarIcon: ({ color }) => <Icon color={color} width={22} height={22} />,
-          }}
-        />
+      {tabs.map(({ name, Icon, ownerOnly }) => (
+        <Tabs.Protected key={name} guard={isOwner || !ownerOnly}>
+          <Tabs.Screen
+            name={name}
+            options={{
+              title: t(name),
+              tabBarIcon: ({ color }) => <Icon color={color} width={22} height={22} />,
+            }}
+          />
+        </Tabs.Protected>
       ))}
     </Tabs>
   );

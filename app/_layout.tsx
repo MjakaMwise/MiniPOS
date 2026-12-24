@@ -17,14 +17,34 @@ import { AppProvider, useAppContext } from '@/context/AppContext';
 import { openShopDatabase } from '@/database';
 import type { ShopDatabase } from '@/database/client';
 import { loadSettings, type Settings } from '@/database/settings';
+import { hasOwner } from '@/database/staff';
 import { useColorScheme } from '@/hooks/useTheme';
 import { ShopError } from '@/lib/errors';
+
+// The pages that open over the tabs
+const EVERYONE = ['checkout', 'history', 'sale'];
+const OWNER_ONLY = [
+  'product',
+  'stock',
+  'purchase',
+  'delivery',
+  'results',
+  'shop',
+  'tax',
+  'people',
+  'person',
+  'backup',
+];
+
+const page = (name: string) => (
+  <Stack.Screen key={name} name={name} options={{ presentation: 'modal', animation: 'default' }} />
+);
 
 function Screens() {
   const dark = useColorScheme() === 'dark';
   const theme = dark ? darkTheme : lightTheme;
   const base = dark ? DarkTheme : DefaultTheme;
-  const isSetUp = useAppContext().settings.shopName !== '';
+  const { user, isOwner } = useAppContext();
 
   useEffect(() => {
     // Behind the screens, for example while a page slides in
@@ -42,15 +62,14 @@ function Screens() {
         <Stack.Screen name="index" />
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="setup" />
-        <Stack.Protected guard={isSetUp}>
+        <Stack.Screen name="signin" />
+        <Stack.Screen name="recover" />
+        <Stack.Protected guard={user !== null} redirectTo="signin">
           <Stack.Screen name="(main)" />
-          {['checkout', 'product', 'purchase', 'shop', 'tax'].map((name) => (
-            <Stack.Screen
-              key={name}
-              name={name}
-              options={{ presentation: 'modal', animation: 'default' }}
-            />
-          ))}
+          {EVERYONE.map(page)}
+        </Stack.Protected>
+        <Stack.Protected guard={isOwner} redirectTo={user ? '(main)' : 'signin'}>
+          {OWNER_ONLY.map(page)}
         </Stack.Protected>
       </Stack>
       <StatusBar style={dark ? 'light' : 'dark'} />
@@ -60,7 +79,7 @@ function Screens() {
 
 type Start =
   | { state: 'opening' }
-  | { state: 'open'; shop: ShopDatabase; settings: Settings }
+  | { state: 'open'; shop: ShopDatabase; settings: Settings; ownerExists: boolean }
   | { state: 'failed'; reason: TranslationKey };
 
 export default function RootLayout() {
@@ -72,7 +91,12 @@ export default function RootLayout() {
     const open = async (): Promise<Start> => {
       try {
         const shop = await openShopDatabase();
-        return { state: 'open', shop, settings: await shop.read(loadSettings) };
+        return {
+          state: 'open',
+          shop,
+          settings: await shop.read(loadSettings),
+          ownerExists: await shop.read(hasOwner),
+        };
       } catch (error) {
         console.error(error);
         return { state: 'failed', reason: error instanceof ShopError ? error.key : 'errOpen' };
@@ -105,7 +129,11 @@ export default function RootLayout() {
     );
   }
   return (
-    <AppProvider shop={start.shop} storedSettings={start.settings}>
+    <AppProvider
+      shop={start.shop}
+      storedSettings={start.settings}
+      storedOwner={start.ownerExists}
+    >
       <Screens />
     </AppProvider>
   );
