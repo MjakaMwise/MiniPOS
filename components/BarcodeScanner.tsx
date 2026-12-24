@@ -23,7 +23,14 @@ export function BarcodeScanner({ onScan, onClose }: ScannerProps) {
   const insets = useSafeAreaInsets();
   const [permission, askPermission] = useCameraPermissions();
   const [failed, setFailed] = useState(false);
+  const [refused, setRefused] = useState(false);
   const scanned = useRef(false);
+
+  const handleAllow = () =>
+    askPermission()
+      .then(({ granted }) => setRefused(!granted))
+      .catch(() => setFailed(true));
+  const canAsk = !failed && !refused && permission?.canAskAgain;
 
   // The camera reports the same code many times a second
   const handleScan = (barcode: string) => {
@@ -60,17 +67,10 @@ export function BarcodeScanner({ onScan, onClose }: ScannerProps) {
         ) : permission ? (
           <View style={styles.center}>
             <Text style={styles.text}>
-              {failed
-                ? t('cameraFailed')
-                : permission.canAskAgain
-                  ? t('cameraNeeded')
-                  : t('cameraBlocked')}
+              {failed ? t('cameraFailed') : canAsk ? t('cameraNeeded') : t('cameraBlocked')}
             </Text>
-            {!failed && permission.canAskAgain ? (
-              <Button
-                title={t('allowCamera')}
-                onPress={() => askPermission().catch(() => setFailed(true))}
-              />
+            {canAsk ? (
+              <Button title={t('allowCamera')} onPress={handleAllow} />
             ) : (
               <Button title={t('close')} onPress={onClose} />
             )}
