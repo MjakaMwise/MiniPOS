@@ -1,50 +1,72 @@
-# Welcome to your Expo app 👋
+# MiniMartPOS
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A till and stock app for a small shop in Kenya, for the phone and the browser. There is no account
+and no server: all records stay on the device.
 
-## Get started
+- **Sales**: find products by name or barcode, set quantities (never more than is in stock), give a
+  discount in shillings or per cent, take cash with change, or M-Pesa with the code you type in.
+  The app keeps the M-Pesa code but does not check it: look at the M-Pesa message yourself.
+- **Inventory**: add, change and delete products, and see what is running low.
+- **Purchases**: write down what a supplier brought, and the stock goes up.
+- **Home**: sales of today and this week, low stock, latest purchases.
+- **Admin**: shop details, tax (none, included in the price, or added), language, light or dark.
 
-1. Install dependencies
+## Try it on your phone
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+You need a computer with [Node.js](https://nodejs.org) 22.18 or newer, and the free app **Expo Go**
+from the App Store or Google Play.
 
 ```bash
-npm run reset-project
+npm install
+npm start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+1. Put the phone and the computer on the same Wi-Fi.
+2. Android: scan the QR code in Expo Go. iPhone: scan it with the camera. On an iPhone, first sign in
+   to the same free Expo account in Expo Go and on the computer (`npx expo login`).
+3. If the phone cannot reach the computer, use `npx expo start --tunnel`.
 
-## Learn more
+Each Expo Go opens one Expo version. This project uses Expo SDK 58. If the store has a newer Expo Go
+that refuses the project, get the one for SDK 58 from <https://expo.dev/go> (Android), or move the
+project up with `npx expo install expo@latest --fix` (iPhone).
 
-To learn more about developing your project with Expo, look at the following resources:
+Records typed in Expo Go stay in Expo Go. They do not move to an app that you build and install
+later, so use Expo Go to try the app, not to run the shop for months.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Try it in the browser
 
-## Join the community
+```bash
+npm run web
+```
 
-Join our community of developers creating universal apps.
+It keeps your records too, in one tab at a time, and needs `localhost` or an `https` address. A
+browser may clear its data, so keep real records on the phone. Reading barcodes with the camera needs
+the internet in some browsers.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Where the records are
+
+The app uses `expo-sqlite`: it is part of Expo Go, so you can try the app on a phone without building it first.
+The database used before (WatermelonDB) needs an app file of its own to keep anything on a phone.
+
+Removing the app or clearing its data removes the records. There is no backup copy.
+
+Money is stored in whole cents. The tables are in `database/schema.ts`. To change them, add a new
+step at the **end** of `migrations` and never edit a step that people already use: the app then
+updates each phone and keeps its records.
+
+## Check your changes
+
+```bash
+npm test           # money, stock, sales, table changes
+npm run typecheck
+npm run lint
+```
+
+## Put it online or build an app
+
+- Browser version: `npx expo export --platform web` writes it to `dist/`. Put that folder on any
+  static host with https, and let unknown addresses open `index.html`.
+- App file: `npx eas-cli build --platform android --profile preview` needs a free Expo account and
+  asks a few questions the first time. See <https://docs.expo.dev/build/setup/>.
+
+The Android and iPhone versions have been bundled, but not yet tried on a real phone.
