@@ -17,7 +17,7 @@ export default function PurchasesScreen() {
   const router = useRouter();
   const { t, language } = useTranslation();
   const { purchases } = usePurchases();
-  const totalSpent = purchases.reduce((sum, p) => sum + p.totalCents, 0);
+  const totalSpent = purchases.reduce((sum, p) => sum + (p.cancelledAt === null ? p.totalCents : 0), 0);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -30,7 +30,9 @@ export default function PurchasesScreen() {
       {/* Summary */}
       <View style={styles.summaryRow}>
         <View style={[styles.summaryCard, { backgroundColor: theme.highlightSoft }]}>
-          <Text style={styles.summaryCardValue}>{purchases.length}</Text>
+          <Text style={styles.summaryCardValue}>
+            {purchases.filter((p) => p.cancelledAt === null).length}
+          </Text>
           <Text style={styles.summaryCardLabel}>{t('totalOrders')}</Text>
         </View>
         <View style={[styles.summaryCard, { backgroundColor: theme.accentSoft, flex: 2 }]}>
@@ -47,7 +49,12 @@ export default function PurchasesScreen() {
         style={styles.list}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
-          <View style={styles.purchaseRow}>
+          <Pressable
+            style={styles.purchaseRow}
+            onPress={() => router.push({ pathname: '/delivery', params: { id: item.id } })}
+            accessibilityRole="button"
+            accessibilityLabel={t('delivery', { number: item.id })}
+          >
             <Thumb name={item.supplierName} />
             <View style={styles.purchaseInfo}>
               <Text style={styles.purchaseSupplier}>{item.supplierName}</Text>
@@ -55,12 +62,20 @@ export default function PurchasesScreen() {
               {item.notes ? <Text style={styles.purchaseNotes}>{item.notes}</Text> : null}
             </View>
             <View style={styles.purchaseRight}>
-              <Text style={styles.purchaseAmount}>{formatMoney(item.totalCents)}</Text>
+              <Text
+                style={[styles.purchaseAmount, item.cancelledAt !== null && styles.purchaseCancelled]}
+              >
+                {formatMoney(item.totalCents)}
+              </Text>
               <View style={styles.itemsBadge}>
-                <Text style={styles.itemsText}>{t('itemsCount', { count: item.itemCount })}</Text>
+                <Text style={styles.itemsText}>
+                  {item.cancelledAt === null
+                    ? t('itemsCount', { count: item.itemCount })
+                    : t('cancelled')}
+                </Text>
               </View>
             </View>
-          </View>
+          </Pressable>
         )}
         ListEmptyComponent={
           <EmptyState icon="🚚" title={t('noPurchases')} hint={t('noPurchasesHint')} />
@@ -113,6 +128,7 @@ const useStyles = makeStyles((theme) => ({
   purchaseDate: { fontSize: 13, color: theme.textMuted, fontWeight: '500' },
   purchaseNotes: { fontSize: 13, color: theme.textSecondary, marginTop: 3 },
   purchaseRight: { alignItems: 'flex-end', gap: 6 },
+  purchaseCancelled: { textDecorationLine: 'line-through', color: theme.textMuted },
   purchaseAmount: { fontSize: 15, fontWeight: '700', color: theme.text },
   itemsBadge: {
     backgroundColor: theme.highlightSoft,

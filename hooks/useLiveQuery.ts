@@ -6,7 +6,8 @@ import type { SqlDatabase } from '@/database/client';
 
 /**
  * Reads from the shop's records, and reads again after every change of them and when the
- * app comes back to the front (it may be another day). `query` must be a fixed function.
+ * app comes back to the front (it may be another day). `query` must be a fixed function,
+ * or one from useCallback.
  */
 export function useLiveQuery<T>(query: (db: SqlDatabase) => Promise<T>): T | undefined {
   const { shop } = useAppContext();

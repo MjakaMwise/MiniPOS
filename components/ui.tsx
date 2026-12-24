@@ -95,13 +95,19 @@ interface ChoiceProps<T extends string> {
   options: { value: T; label: string }[];
   value: T | null;
   onChange: (value: T) => void;
+  /** For many or long options: they go on in the next line */
+  wrap?: boolean;
 }
 
 /** A row of options of which one is chosen. */
-export function Choice<T extends string>({ label, options, value, onChange }: ChoiceProps<T>) {
+export function Choice<T extends string>({ label, options, value, onChange, wrap }: ChoiceProps<T>) {
   const styles = useStyles();
   return (
-    <View style={styles.choice} accessibilityRole="radiogroup" accessibilityLabel={label}>
+    <View
+      style={[styles.choice, wrap && styles.choiceWrap]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+    >
       {options.map((option) => {
         const chosen = option.value === value;
         return (
@@ -109,7 +115,7 @@ export function Choice<T extends string>({ label, options, value, onChange }: Ch
             key={option.value}
             accessibilityRole="radio"
             accessibilityState={{ checked: chosen }}
-            style={[styles.option, chosen && styles.optionChosen]}
+            style={[styles.option, wrap && styles.optionWrap, chosen && styles.optionChosen]}
             onPress={() => onChange(option.value)}
           >
             <Text style={[styles.optionText, chosen && styles.optionTextChosen]}>
@@ -202,6 +208,8 @@ const useStyles = makeStyles((theme) => ({
     borderWidth: 1,
     borderColor: theme.border,
   },
+  choiceWrap: { flexWrap: 'wrap' },
+  optionWrap: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: 12 },
   option: {
     flex: 1,
     alignItems: 'center',

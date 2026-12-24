@@ -1,10 +1,12 @@
 import { PlusIcon } from '@/components/icons';
-import { Button, EmptyState, Message, Thumb } from '@/components/ui';
+import { Button, Choice, EmptyState, Message, TextInput, Thumb } from '@/components/ui';
 import { shadows } from '@/constants/designSystem';
-import { LOW_STOCK } from '@/database/products';
+import { useAppContext } from '@/context/AppContext';
+import { isLow, type Product } from '@/database/products';
 import { useInventory } from '@/hooks/useInventory';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
 import { errorText, useTranslation } from '@/hooks/useTranslation';
+import { searchProducts } from '@/lib/cart';
 import { formatMoney } from '@/lib/money';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -17,7 +19,10 @@ export default function InventoryScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useTranslation();
-  const { products, loading, addExamples } = useInventory();
+  const { isOwner } = useAppContext();
+  const { products, allProducts, loading, addExamples } = useInventory();
+  const [query, setQuery] = useState('');
+  const [show, setShow] = useState<'all' | 'low' | 'off'>('all');
   const [error, setError] = useState('');
 
   if (loading) {
@@ -29,7 +34,16 @@ export default function InventoryScreen() {
   }
 
   const totalValue = products.reduce((sum, p) => sum + p.priceCents * p.stockQuantity, 0);
-  const lowStockCount = products.filter((p) => p.stockQuantity < LOW_STOCK).length;
+  const totalCost = products.reduce((sum, p) => sum + (p.costCents ?? 0) * p.stockQuantity, 0);
+  const costsKnown = products.every((p) => p.costCents !== null || p.stockQuantity === 0);
+  const lowStockCount = products.filter(isLow).length;
+  const someOff = products.length < allProducts.length;
+  const lists: Record<typeof show, Product[]> = {
+    all: products,
+    low: products.filter(isLow),
+    off: allProducts.filter((p) => !p.active),
+  };
+  const shown = searchProducts(lists[show], query);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -43,10 +57,17 @@ export default function InventoryScreen() {
 
       {/* ── SUMMARY CARDS ── */}
       <View style={styles.summaryRow}>
-        <View style={[styles.summaryCard, { backgroundColor: theme.highlightSoft, flex: 2 }]}>
-          <Text style={styles.summaryCardValue}>{formatMoney(totalValue)}</Text>
-          <Text style={styles.summaryCardLabel}>{t('stockValue')}</Text>
-        </View>
+        {isOwner ? (
+          <View style={[styles.summaryCard, { backgroundColor: theme.highlightSoft, flex: 2 }]}>
+            <Text style={styles.summaryCardValue}>{formatMoney(totalValue)}</Text>
+            <Text style={styles.summaryCardLabel}>{t('stockValue')}</Text>
+            {costsKnown && totalCost > 0 ? (
+              <Text style={styles.summaryCardLabel}>
+                {t('stockCost')}: {formatMoney(totalCost)}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
         <View
           style={[
             styles.summaryCard,
@@ -59,19 +80,42 @@ export default function InventoryScreen() {
       </View>
 
       {/* ── PRODUCT LIST ── */}
-      <Text style={styles.listHeader}>{t('allProducts')}</Text>
+      {allProducts.length > 0 ? (
+        <View style={styles.filters}>
+          <TextInput
+            label={t('allProducts')}
+            placeholder={t('searchProducts')}
+            value={query}
+            onChangeText={setQuery}
+            autoCorrect={false}
+            containerStyle={styles.search}
+          />
+          <Choice
+            label={t('allProducts')}
+            options={[
+              { value: 'all', label: t('showAll') },
+              { value: 'low', label: t('showLow') },
+              ...(isOwner && someOff ? [{ value: 'off' as const, label: t('showOff') }] : []),
+            ]}
+            value={show}
+            onChange={setShow}
+          />
+        </View>
+      ) : null}
       <FlatList
-        data={products}
+        data={shown}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => String(item.id)}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => {
-          const isLow = item.stockQuantity < LOW_STOCK;
+          const low = isLow(item);
           return (
             <Pressable
               style={styles.productRow}
-              accessibilityRole="button"
-              accessibilityLabel={`${t('editProduct')}: ${item.name}`}
+              disabled={!isOwner}
+              accessibilityRole={isOwner ? 'button' : undefined}
+              accessibilityLabel={isOwner ? `${t('editProduct')}: ${item.name}` : undefined}
               onPress={() => router.push({ pathname: '/product', params: { id: item.id } })}
             >
               <Thumb name={item.name} size={50} />
@@ -81,8 +125,8 @@ export default function InventoryScreen() {
               </View>
               <View style={styles.productRight}>
                 <Text style={styles.productPrice}>{formatMoney(item.priceCents)}</Text>
-                <View style={[styles.stockBadge, isLow && styles.stockBadgeLow]}>
-                  <Text style={[styles.stockBadgeText, isLow && styles.stockBadgeLowText]}>
+                <View style={[styles.stockBadge, low && styles.stockBadgeLow]}>
+                  <Text style={[styles.stockBadgeText, low && styles.stockBadgeLowText]}>
                     {item.stockQuantity === 0
                       ? t('soldOut')
                       : t('leftInStock', { count: item.stockQuantity })}
@@ -93,30 +137,38 @@ export default function InventoryScreen() {
           );
         }}
         ListEmptyComponent={
-          <View>
-            <EmptyState icon="📦" title={t('noProducts')} hint={t('noProductsHint')} />
-            <View style={styles.examples}>
-              <Button
-                title={t('addExamples')}
-                variant="secondary"
-                onPress={() => addExamples().catch((e) => setError(errorText(e, t)))}
-              />
-              <Text style={styles.examplesHint}>{t('addExamplesHint')}</Text>
-              {error ? <Message text={error} /> : null}
+          allProducts.length > 0 ? (
+            <EmptyState icon="📦" title={query.trim() ? t('noProductsFound') : t('nothingHere')} />
+          ) : !isOwner ? (
+            <EmptyState icon="📦" title={t('noProducts')} />
+          ) : (
+            <View>
+              <EmptyState icon="📦" title={t('noProducts')} hint={t('noProductsHint')} />
+              <View style={styles.examples}>
+                <Button
+                  title={t('addExamples')}
+                  variant="secondary"
+                  onPress={() => addExamples().catch((e) => setError(errorText(e, t)))}
+                />
+                <Text style={styles.examplesHint}>{t('addExamplesHint')}</Text>
+                {error ? <Message text={error} /> : null}
+              </View>
             </View>
-          </View>
+          )
         }
       />
 
       {/* ── ADD ── */}
-      <Pressable
-        style={styles.fab}
-        onPress={() => router.push('/product')}
-        accessibilityRole="button"
-        accessibilityLabel={t('addProduct')}
-      >
-        <PlusIcon width={28} height={28} color={theme.onAccent} />
-      </Pressable>
+      {isOwner ? (
+        <Pressable
+          style={styles.fab}
+          onPress={() => router.push('/product')}
+          accessibilityRole="button"
+          accessibilityLabel={t('addProduct')}
+        >
+          <PlusIcon width={28} height={28} color={theme.onAccent} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -137,13 +189,8 @@ const useStyles = makeStyles((theme) => ({
   summaryCardLabel: { fontSize: 12, fontWeight: '500', color: theme.textSecondary },
 
   // List
-  listHeader: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: theme.text,
-    paddingHorizontal: 20,
-    marginBottom: 10,
-  },
+  filters: { paddingHorizontal: 20, marginBottom: 6 },
+  search: { marginBottom: 10 },
   list: { flex: 1 },
   // Room below the last product, so the + button never hides it
   listContent: { paddingHorizontal: 20, paddingBottom: 90 },

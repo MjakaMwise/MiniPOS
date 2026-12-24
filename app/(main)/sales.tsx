@@ -1,7 +1,7 @@
 import { BarcodeScanner } from '@/components/BarcodeScanner';
 import { BarcodeIcon, CloseIcon, SearchIcon, TrashIcon } from '@/components/icons';
 import { QuantityStepper } from '@/components/QuantityStepper';
-import { EmptyState, Message, Thumb } from '@/components/ui';
+import { Button, EmptyState, Message, Thumb } from '@/components/ui';
 import { shadows } from '@/constants/designSystem';
 import type { Product } from '@/database/products';
 import { useCart } from '@/hooks/useCart';
@@ -104,6 +104,13 @@ export default function SalesScreen() {
             <Text style={styles.cartBadgeText}>{count}</Text>
           </View>
         )}
+        <Button
+          title={t('pastSales')}
+          variant="secondary"
+          size="small"
+          onPress={() => router.push('/history')}
+          style={styles.history}
+        />
       </View>
 
       {/* ── SEARCH BAR + BARCODE ── */}
@@ -293,6 +300,7 @@ const useStyles = makeStyles((theme) => ({
     paddingVertical: 14,
   },
   headerTitle: { fontSize: 22, fontWeight: '800', color: theme.text },
+  history: { marginLeft: 'auto' },
   cartBadge: {
     backgroundColor: theme.accent,
     borderRadius: 12,

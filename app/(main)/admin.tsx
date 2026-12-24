@@ -1,6 +1,6 @@
 import { ChevronRightIcon } from '@/components/icons';
 import { Choice, Message } from '@/components/ui';
-import { languages } from '@/constants/i18n';
+import { formatDate, languages } from '@/constants/i18n';
 import { useAppContext } from '@/context/AppContext';
 import type { Settings } from '@/database/settings';
 import { makeStyles, useTheme } from '@/hooks/useTheme';
@@ -16,8 +16,8 @@ export default function AdminScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { t } = useTranslation();
-  const { settings, updateSettings } = useAppContext();
+  const { t, language } = useTranslation();
+  const { settings, updateSettings, user } = useAppContext();
   const [error, setError] = useState('');
 
   const change = (changes: Partial<Settings>) => {
@@ -34,6 +34,15 @@ export default function AdminScreen() {
   const menuItems = [
     { href: '/shop', title: t('shopDetails'), subtitle: settings.shopName, emoji: '🏪' },
     { href: '/tax', title: t('tax'), subtitle: taxText, emoji: '🧾' },
+    { href: '/people', title: t('people'), subtitle: user?.name ?? '', emoji: '🔑' },
+    {
+      href: '/backup',
+      title: t('backup'),
+      subtitle: settings.lastBackupAt
+        ? t('backupLast', { date: formatDate(settings.lastBackupAt, language) })
+        : t('backupNever'),
+      emoji: '💾',
+    },
   ] as const;
 
   return (

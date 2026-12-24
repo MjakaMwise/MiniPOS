@@ -7,5 +7,5 @@ const readTotals = (db: Parameters<typeof salesTotals>[0]) => salesTotals(db);
 /** What was sold today and this week, in cents. To store a sale, see useCart. */
 export function useSales() {
   const totals = useLiveQuery(readTotals);
-  return { todayCents: totals?.todayCents ?? 0, weekCents: totals?.weekCents ?? 0 };
+  return totals ?? { todayCents: 0, weekCents: 0, lastSaleAt: null };
 }

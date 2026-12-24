@@ -19,7 +19,7 @@ import {
   type Discount,
   type SaleTotals,
 } from '@/lib/money';
-import { Redirect } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -46,7 +46,7 @@ export default function CheckoutScreen() {
 function PaymentForm({ onSold }: { onSold: (sale: SavedSale) => void }) {
   const styles = useStyles();
   const { t } = useTranslation();
-  const { lines, tax, sell } = useCart();
+  const { lines, tax, mayDiscount, sell } = useCart();
   const { saving, error, save } = useSaving();
   const [discountType, setDiscountType] = useState<Discount['type']>('amount');
   const [discountText, setDiscountText] = useState('');
@@ -114,30 +114,34 @@ function PaymentForm({ onSold }: { onSold: (sale: SavedSale) => void }) {
       ))}
 
       {/* Discount */}
-      <View style={styles.discount}>
-        <TextInput
-          label={t('discount')}
-          hint={t('discountHint')}
-          placeholder="0"
-          value={discountText}
-          onChangeText={setDiscountText}
-          keyboardType="decimal-pad"
-          error={discountError ? t(discountError) : undefined}
-          right={
-            <View style={styles.discountType}>
-              <Choice
-                label={t('discount')}
-                options={[
-                  { value: 'amount', label: 'KSh' },
-                  { value: 'percent', label: '%' },
-                ]}
-                value={discountType}
-                onChange={setDiscountType}
-              />
-            </View>
-          }
-        />
-      </View>
+      {mayDiscount ? (
+        <View style={styles.discount}>
+          <TextInput
+            label={t('discount')}
+            hint={t('discountHint')}
+            placeholder="0"
+            value={discountText}
+            onChangeText={setDiscountText}
+            keyboardType="decimal-pad"
+            error={discountError ? t(discountError) : undefined}
+            right={
+              <View style={styles.discountType}>
+                <Choice
+                  label={t('discount')}
+                  options={[
+                    { value: 'amount', label: 'KSh' },
+                    { value: 'percent', label: '%' },
+                  ]}
+                  value={discountType}
+                  onChange={setDiscountType}
+                />
+              </View>
+            }
+          />
+        </View>
+      ) : (
+        <View style={styles.space} />
+      )}
 
       {total ? (
         <View style={styles.summary}>
@@ -242,6 +246,7 @@ function SummaryRow({ label, cents, strong }: { label: string; cents: number; st
 function SaleDone({ sale, onClose }: { sale: SavedSale; onClose: () => void }) {
   const styles = useStyles();
   const { t } = useTranslation();
+  const router = useRouter();
   const { payment } = sale;
   return (
     <View style={styles.done}>
@@ -264,6 +269,12 @@ function SaleDone({ sale, onClose }: { sale: SavedSale; onClose: () => void }) {
         </View>
       ) : null}
       <Button title={t('done')} size="large" onPress={onClose} />
+      <Button
+        title={t('showReceipt')}
+        variant="secondary"
+        size="large"
+        onPress={() => router.replace({ pathname: '/sale', params: { id: sale.id } })}
+      />
     </View>
   );
 }
