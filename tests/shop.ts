@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { createShopDatabase, type ShopDatabase, type SqlDatabase } from '../database/client.ts';
 import { addProduct } from '../database/products.ts';
+import type { SaleInput } from '../database/sales.ts';
 import { migrate } from '../database/schema.ts';
 import { ShopError } from '../lib/errors.ts';
 
@@ -21,6 +22,19 @@ export function memoryDatabase(): SqlDatabase {
   };
 }
 
+type NewProduct = Parameters<typeof addProduct>[1];
+
+export const product = (changes: Partial<NewProduct> = {}): NewProduct => ({
+  name: 'Tea',
+  category: '',
+  priceCents: 100,
+  costCents: null,
+  lowAt: 10,
+  stockQuantity: 1,
+  barcode: null,
+  ...changes,
+});
+
 export interface TestShop {
   shop: ShopDatabase;
   db: SqlDatabase;
@@ -36,7 +50,7 @@ export async function openTestShop(): Promise<TestShop> {
   await migrate(db);
   const shop = createShopDatabase(db);
   const add = (name: string, priceCents: number, stockQuantity: number) =>
-    shop.write((tx) => addProduct(tx, { name, category: '', priceCents, stockQuantity, barcode: null }));
+    shop.write((tx) => addProduct(tx, product({ name, priceCents, stockQuantity })));
   const milk = await add('Milk', 6000, 5);
   const bread = await add('Bread', 7050, 10);
   const number = async (sql: string, params: number[] = []) =>
@@ -54,3 +68,14 @@ export async function openTestShop(): Promise<TestShop> {
 /** For assert.rejects: the problem the cashier is told about */
 export const problem = (key: string) => (error: unknown) =>
   error instanceof ShopError && error.key === key;
+
+/** 2 milk = KSh 120, paid with KSh 200 */
+export const twoMilk = (t: TestShop, changes: Partial<SaleInput> = {}): SaleInput => ({
+  items: [{ productId: t.milk, quantity: 2 }],
+  discount: null,
+  tax: { mode: 'none', rate: 0 },
+  payment: { method: 'cash', receivedCents: 20000 },
+  expectedTotalCents: 12000,
+  staffName: 'Wanjiku',
+  ...changes,
+});

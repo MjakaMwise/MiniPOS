@@ -1,5 +1,5 @@
 import type { SqlDatabase } from './client.ts';
-import { addProduct } from './products.ts';
+import { addProduct, LOW_AT } from './products.ts';
 
 // To try the till. The prices are examples, not today's shop prices.
 const EXAMPLES: [name: string, category: string, shillings: number, stock: number][] = [
@@ -13,6 +13,14 @@ const EXAMPLES: [name: string, category: string, shillings: number, stock: numbe
 
 export async function addExampleProducts(db: SqlDatabase): Promise<void> {
   for (const [name, category, shillings, stockQuantity] of EXAMPLES) {
-    await addProduct(db, { name, category, priceCents: shillings * 100, stockQuantity, barcode: null });
+    await addProduct(db, {
+      name,
+      category,
+      priceCents: shillings * 100,
+      costCents: null,
+      lowAt: LOW_AT,
+      stockQuantity,
+      barcode: null,
+    });
   }
 }

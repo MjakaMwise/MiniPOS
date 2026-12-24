@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { Product } from '../database/products.ts';
 import { addOne, searchProducts, setQuantity, toLines } from '../lib/cart.ts';
 
-const milk = { id: 1, name: 'Milk', category: 'Dairy', priceCents: 6000, stockQuantity: 2, barcode: '6161' };
+const milk: Product = {
+  id: 1,
+  name: 'Milk',
+  category: 'Dairy',
+  priceCents: 6000,
+  costCents: null,
+  lowAt: 10,
+  stockQuantity: 2,
+  barcode: '6161',
+  active: 1,
+};
 const gone = { ...milk, id: 2, name: 'Bread', category: 'Bakery', stockQuantity: 0, barcode: null };
 
 test('the cart never holds more than is in stock', () => {

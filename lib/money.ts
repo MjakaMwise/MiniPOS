@@ -81,6 +81,33 @@ function share(amount: number, part: number, whole: number): number {
   return Math.floor((2 * amount * part + whole) / (2 * whole));
 }
 
+/**
+ * What one piece costs on average after a delivery: the old stock at its old cost together
+ * with the new pieces. When the old cost is not known, or nothing was left, it is the new cost.
+ */
+export function averageCost(
+  stock: number,
+  costCents: number | null,
+  added: number,
+  paidCents: number
+): number {
+  if (stock === 0 || costCents === null) return Math.round(paidCents / added);
+  return Math.round((stock * costCents + paidCents) / (stock + added));
+}
+
+/** The average without a delivery that is taken back. It stays as it is when that gives no answer. */
+export function costBeforeDelivery(
+  stock: number,
+  costCents: number | null,
+  removed: number,
+  paidCents: number | null
+): number | null {
+  const left = stock - removed;
+  if (costCents === null || paidCents === null || left <= 0) return costCents;
+  const worth = stock * costCents - paidCents;
+  return worth > 0 ? Math.round(worth / left) : costCents;
+}
+
 export function calculateSale(
   lines: SaleLine[],
   discount: Discount | null,

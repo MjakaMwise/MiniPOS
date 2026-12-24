@@ -2,7 +2,7 @@ import { openDatabaseAsync } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
 import { ShopError } from '@/lib/errors';
-import { createShopDatabase, type ShopDatabase } from './client';
+import { createShopDatabase, type ShopDatabase, type SqlDatabase } from './client';
 import { migrate } from './schema';
 
 const DATABASE_NAME = 'minimartpos.db';
@@ -35,4 +35,14 @@ async function open(): Promise<ShopDatabase> {
   const db = await openDatabaseAsync(DATABASE_NAME);
   await migrate(db);
   return createShopDatabase(db);
+}
+
+/** An empty database in memory, to try a backup file without touching the shop. */
+export async function withTrialDatabase<T>(work: (db: SqlDatabase) => Promise<T>): Promise<T> {
+  const db = await openDatabaseAsync(':memory:', { useNewConnection: true });
+  try {
+    return await work(db);
+  } finally {
+    await db.closeAsync().catch(() => undefined);
+  }
 }

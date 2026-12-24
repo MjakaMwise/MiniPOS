@@ -75,6 +75,79 @@ export const migrations: string[] = [
     value TEXT NOT NULL
   ) STRICT;
   `,
+  // People with a PIN, cost prices, products that are switched off, corrected stock,
+  // and sales and deliveries that are cancelled but stay in the list
+  `
+  CREATE TABLE staff (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('owner', 'cashier')),
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+    pin_hash TEXT NOT NULL,
+    recovery_hash TEXT,
+    failed_tries INTEGER NOT NULL DEFAULT 0,
+    locked_until INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE UNIQUE INDEX one_owner ON staff (role) WHERE role = 'owner';
+
+  ALTER TABLE products ADD COLUMN cost_cents INTEGER CHECK (cost_cents >= 0);
+  ALTER TABLE products ADD COLUMN low_at INTEGER NOT NULL DEFAULT 10 CHECK (low_at >= 0);
+  ALTER TABLE products ADD COLUMN active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1));
+
+  CREATE TABLE new_sales (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at INTEGER NOT NULL,
+    staff_name TEXT NOT NULL DEFAULT '',
+    item_count INTEGER NOT NULL CHECK (item_count > 0),
+    subtotal_cents INTEGER NOT NULL CHECK (subtotal_cents >= 0),
+    discount_cents INTEGER NOT NULL CHECK (discount_cents BETWEEN 0 AND subtotal_cents),
+    discount_rate INTEGER,
+    tax_mode TEXT NOT NULL CHECK (tax_mode IN ('none', 'included', 'added')),
+    tax_rate INTEGER NOT NULL,
+    tax_cents INTEGER NOT NULL CHECK (tax_cents >= 0),
+    total_cents INTEGER NOT NULL CHECK (
+      total_cents = subtotal_cents - discount_cents
+        + CASE tax_mode WHEN 'added' THEN tax_cents ELSE 0 END
+    ),
+    payment_method TEXT NOT NULL CHECK (payment_method IN ('cash', 'mpesa')),
+    cash_received_cents INTEGER CHECK (cash_received_cents >= total_cents),
+    mpesa_code TEXT,
+    cancelled_at INTEGER,
+    cancelled_by TEXT,
+    cancel_reason TEXT,
+    CHECK ((cancelled_at IS NULL) = (cancel_reason IS NULL))
+  ) STRICT;
+  INSERT INTO new_sales (id, created_at, item_count, subtotal_cents, discount_cents, discount_rate,
+      tax_mode, tax_rate, tax_cents, total_cents, payment_method, cash_received_cents, mpesa_code)
+    SELECT id, created_at, item_count, subtotal_cents, discount_cents, discount_rate,
+      tax_mode, tax_rate, tax_cents, total_cents, payment_method, cash_received_cents, mpesa_code
+    FROM sales;
+  DROP TABLE sales;
+  ALTER TABLE new_sales RENAME TO sales;
+  CREATE INDEX sales_by_date ON sales (created_at);
+  -- The code of a cancelled sale can be used again, for the sale that replaces it
+  CREATE UNIQUE INDEX sales_mpesa_code ON sales (mpesa_code) WHERE cancelled_at IS NULL;
+
+  -- What one piece had cost when it was sold. Empty when that was not known
+  ALTER TABLE sale_items ADD COLUMN unit_cost_cents INTEGER CHECK (unit_cost_cents >= 0);
+
+  ALTER TABLE purchases ADD COLUMN cancelled_at INTEGER;
+  ALTER TABLE purchases ADD COLUMN cancel_reason TEXT;
+  ALTER TABLE purchase_items ADD COLUMN line_total_cents INTEGER CHECK (line_total_cents >= 0);
+
+  CREATE TABLE stock_corrections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at INTEGER NOT NULL,
+    product_id INTEGER NOT NULL REFERENCES products (id),
+    stock_before INTEGER NOT NULL CHECK (stock_before >= 0),
+    stock_after INTEGER NOT NULL CHECK (stock_after >= 0),
+    reason TEXT NOT NULL CHECK (reason IN ('counted', 'broken', 'missing', 'own_use', 'other')),
+    note TEXT NOT NULL,
+    staff_name TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX stock_corrections_by_product ON stock_corrections (product_id);
+  `,
 ];
 
 /** Brings the tables up to date, step by step. A step that fails leaves everything as it was. */
