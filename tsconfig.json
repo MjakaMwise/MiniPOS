@@ -2,16 +2,15 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
-    "strictPropertyInitialization": false,
-    "jsx": "react-jsx",
-    "skipLibCheck": true,
-    "experimentalDecorators": true,
-    "moduleResolution": "bundler",
     "paths": {
       "@/*": [
         "./*"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ]
   },
   "include": [
     "**/*.ts",
