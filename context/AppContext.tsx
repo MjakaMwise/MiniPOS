@@ -1,40 +1,18 @@
-import { Language } from '@/constants/i18n';
 import React, { createContext, useContext, useState } from 'react';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
-
-interface CartItem {
-  id: string;
-  name: string;
-  price: number;
-  quantity: number;
-}
+import type { ShopDatabase } from '@/database/client';
+import { saveSettings, type Settings } from '@/database/settings';
+import type { CartItem } from '@/lib/cart';
 
 interface AppContextType {
-  // Auth
-  isAuthenticated: boolean;
-  isFirstLogin: boolean;
-  setIsAuthenticated: (value: boolean) => void;
-  setIsFirstLogin: (value: boolean) => void;
-
-  // Language
-  language: Language;
-  setLanguage: (lang: Language) => void;
-
-  // Cart
+  /** The records on this device. Screens use the hooks (useInventory, useCart, ...). */
+  shop: ShopDatabase;
+  /** Kept in the records, so they are still there after a restart */
+  settings: Settings;
+  updateSettings: (changes: Partial<Settings>) => Promise<void>;
+  /** The sale that is being typed in. It is gone when the app closes. */
   cart: CartItem[];
-  addToCart: (item: CartItem) => void;
-  removeFromCart: (id: string) => void;
-  clearCart: () => void;
-  updateCartQuantity: (id: string, quantity: number) => void;
-
-  // Shop
-  shopName: string;
-  setShopName: (name: string) => void;
-
-  // Theme
-  themeMode: ThemeMode;
-  setThemeMode: (mode: ThemeMode) => void;
+  setCart: React.Dispatch<React.SetStateAction<CartItem[]>>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -48,68 +26,23 @@ export function useAppContext() {
 }
 
 interface AppProviderProps {
+  shop: ShopDatabase;
+  storedSettings: Settings;
   children: React.ReactNode;
 }
 
-export function AppProvider({ children }: AppProviderProps) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isFirstLogin, setIsFirstLogin] = useState(true);
-  const [language, setLanguage] = useState<Language>('en');
+export function AppProvider({ shop, storedSettings, children }: AppProviderProps) {
+  const [settings, setSettings] = useState(storedSettings);
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [shopName, setShopName] = useState('Demo Shop');
-  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
 
-  const addToCart = (newItem: CartItem) => {
-    setCart((prevCart) => {
-      const existingItem = prevCart.find((item) => item.id === newItem.id);
-      if (existingItem) {
-        return prevCart.map((item) =>
-          item.id === newItem.id
-            ? { ...item, quantity: item.quantity + newItem.quantity }
-            : item
-        );
-      }
-      return [...prevCart, newItem];
-    });
+  const updateSettings = async (changes: Partial<Settings>) => {
+    await shop.write((db) => saveSettings(db, changes));
+    setSettings((current) => ({ ...current, ...changes }));
   };
 
-  const removeFromCart = (id: string) => {
-    setCart((prevCart) => prevCart.filter((item) => item.id !== id));
-  };
-
-  const clearCart = () => {
-    setCart([]);
-  };
-
-  const updateCartQuantity = (id: string, quantity: number) => {
-    if (quantity <= 0) {
-      removeFromCart(id);
-    } else {
-      setCart((prevCart) =>
-        prevCart.map((item) =>
-          item.id === id ? { ...item, quantity } : item
-        )
-      );
-    }
-  };
-
-  const value: AppContextType = {
-    isAuthenticated,
-    isFirstLogin,
-    setIsAuthenticated,
-    setIsFirstLogin,
-    language,
-    setLanguage,
-    cart,
-    addToCart,
-    removeFromCart,
-    clearCart,
-    updateCartQuantity,
-    shopName,
-    setShopName,
-    themeMode,
-    setThemeMode,
-  };
-
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={{ shop, settings, updateSettings, cart, setCart }}>
+      {children}
+    </AppContext.Provider>
+  );
 }

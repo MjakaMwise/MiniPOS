@@ -1,79 +1,87 @@
-// Color Palette - Minimalist Design
-
-export const colors = {
-  // Neutrals
-  white: '#FFFFFF',
-  black: '#000000',
-  gray50: '#F9FAFB',
-  gray100: '#F3F4F6',
-  gray200: '#E5E7EB',
-  gray300: '#D1D5DB',
-  gray400: '#9CA3AF',
-  gray500: '#6B7280',
-  gray600: '#4B5563',
-  gray700: '#374151',
-  gray800: '#1F2937',
-  gray900: '#111827',
-
-  // Accent
-  accent: '#3B82F6', // Blue
-  accentLight: '#DBEAFE',
-  accentDark: '#1E40AF',
-
-  // Semantic
-  success: '#10B981',
-  warning: '#F59E0B',
-  error: '#EF4444',
-  info: '#3B82F6',
-
-  // Backgrounds & Borders
-  background: '#FFFFFF',
-  backgroundAlt: '#F9FAFB',
-  border: '#E5E7EB',
-  shadow: 'rgba(0, 0, 0, 0.1)',
-
-  // Text
-  textPrimary: '#1F2937',
-  textSecondary: '#6B7280',
-  textTertiary: '#9CA3AF',
-};
+// The colours of the app, once for light and once for dark. Screens never name a
+// colour themselves: they take it from the theme, see hooks/useTheme.ts.
 
 export const lightTheme = {
-  ...colors,
-  background: colors.white,
-  backgroundAlt: colors.gray50,
-  textPrimary: colors.gray900,
-  textSecondary: colors.gray600,
+  accent: '#2563EB',
+  onAccent: '#FFFFFF',
+  accentSoft: '#EFF6FF',
+
+  background: '#FFFFFF',
+  surface: '#F9FAFB',
+  border: '#E5E7EB',
+  divider: '#F3F4F6',
+
+  text: '#111827',
+  textSecondary: '#4B5563',
+  textMuted: '#6B7280',
+
+  positive: '#065F46',
+  positiveSoft: '#D1FAE5',
+  warning: '#92400E',
+  warningSoft: '#FEF3C7',
+  danger: '#B91C1C',
+  dangerSoft: '#FEE2E2',
+  highlight: '#3D6B00',
+  highlightSoft: '#EEF7D0',
+
+  thumbs: [
+    { background: '#DBEAFE', text: '#1D4ED8' },
+    { background: '#D1FAE5', text: '#065F46' },
+    { background: '#FEF3C7', text: '#92400E' },
+    { background: '#FCE7F3', text: '#9D174D' },
+    { background: '#EDE9FE', text: '#5B21B6' },
+    { background: '#FFE4E6', text: '#9F1239' },
+  ],
 };
 
-export const darkTheme = {
-  ...colors,
-  background: colors.gray900,
-  backgroundAlt: colors.gray800,
-  textPrimary: colors.white,
-  textSecondary: colors.gray300,
+export type Theme = typeof lightTheme;
+
+export const darkTheme: Theme = {
+  accent: '#60A5FA',
+  onAccent: '#0B1220',
+  accentSoft: '#1E3A5F',
+
+  background: '#111827',
+  surface: '#1F2937',
+  border: '#374151',
+  divider: '#1F2937',
+
+  text: '#F9FAFB',
+  textSecondary: '#D1D5DB',
+  textMuted: '#9CA3AF',
+
+  positive: '#A7F3D0',
+  positiveSoft: '#064E3B',
+  warning: '#FDE68A',
+  warningSoft: '#573608',
+  danger: '#FCA5A5',
+  dangerSoft: '#5F1D1D',
+  highlight: '#D9F99D',
+  highlightSoft: '#2F4310',
+
+  thumbs: [
+    { background: '#1E3A5F', text: '#BFDBFE' },
+    { background: '#064E3B', text: '#A7F3D0' },
+    { background: '#573608', text: '#FDE68A' },
+    { background: '#5F1A40', text: '#FBCFE8' },
+    { background: '#3B2A6B', text: '#DDD6FE' },
+    { background: '#5F1D2B', text: '#FECDD3' },
+  ],
 };
 
 export const shadows = {
-  sm: {
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
   md: {
-    shadowColor: colors.shadow,
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 2,
   },
   lg: {
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
     shadowRadius: 20,
-    elevation: 4,
+    elevation: 8,
   },
 };

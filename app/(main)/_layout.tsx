@@ -1,16 +1,19 @@
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { AdminIcon, HomeIcon, InventoryIcon, PackageIcon, SalesIcon } from '@/components/icons';
-import { colors } from '@/constants/designSystem';
-import { getTranslation } from '@/constants/i18n';
-import { useAppContext } from '@/context/AppContext';
+import { shadows } from '@/constants/designSystem';
+import { makeStyles, useTheme } from '@/hooks/useTheme';
+import { useTranslation } from '@/hooks/useTranslation';
 
-// ── Custom floating tab bar ──────────────────────────────────────────────────
-function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
+// ── Custom tab bar ───────────────────────────────────────────────────────────
+// It stands below the screens, not on top of them, so it never covers a button.
+function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const tabBarStyles = useTabBarStyles();
+  const theme = useTheme();
   return (
-    <View style={tabBarStyles.wrapper}>
-      <View style={tabBarStyles.container}>
+    <View style={[tabBarStyles.wrapper, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <View style={tabBarStyles.container} accessibilityRole="tablist">
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const label = (options.title ?? route.name) as string;
@@ -32,7 +35,7 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTa
           };
 
           // Render icon
-          const iconColor = isFocused ? colors.accent : '#9CA3AF';
+          const iconColor = isFocused ? theme.accent : theme.textMuted;
           const renderIcon = () => {
             if (typeof options.tabBarIcon === 'function') {
               return options.tabBarIcon({ focused: isFocused, color: iconColor, size: 24 });
@@ -43,9 +46,9 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTa
           return (
             <Pressable
               key={route.key}
-              accessibilityRole="button"
-              accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options.tabBarAccessibilityLabel}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isFocused }}
+              accessibilityLabel={label}
               onPress={onPress}
               onLongPress={onLongPress}
               style={tabBarStyles.tab}
@@ -76,43 +79,29 @@ function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTa
   );
 }
 
-const ACCENT = colors.accent;
-
-const tabBarStyles = StyleSheet.create({
-  wrapper: {
-    position: 'absolute',
-    bottom: 16,
-    left: 16,
-    right: 16,
-  },
+const useTabBarStyles = makeStyles((theme) => ({
+  wrapper: { paddingTop: 8, paddingHorizontal: 16, backgroundColor: theme.background },
   container: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+    backgroundColor: theme.surface,
     borderRadius: 28,
     paddingVertical: 8,
     paddingHorizontal: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 24,
-    elevation: 12,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.04)',
+    borderColor: theme.border,
+    ...shadows.lg,
   },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
-    position: 'relative',
-  },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
   activeDot: {
     position: 'absolute',
     top: -2,
     width: 5,
     height: 5,
     borderRadius: 2.5,
-    backgroundColor: ACCENT,
+    backgroundColor: theme.accent,
   },
   iconWrap: {
     width: 40,
@@ -122,77 +111,42 @@ const tabBarStyles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 2,
   },
-  iconWrapActive: {
-    backgroundColor: `${ACCENT}14`,
-  },
-  label: {
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
-  labelActive: {
-    color: ACCENT,
-    fontWeight: '700',
-  },
-  labelInactive: {
-    color: '#9CA3AF',
-  },
-});
+  iconWrapActive: { backgroundColor: theme.accentSoft },
+  label: { fontSize: 11, fontWeight: '600' },
+  labelActive: { color: theme.accent, fontWeight: '700' },
+  labelInactive: { color: theme.textMuted },
+}));
 
 // ── Layout ───────────────────────────────────────────────────────────────────
+const tabs = [
+  { name: 'home', Icon: HomeIcon },
+  { name: 'inventory', Icon: InventoryIcon },
+  { name: 'purchases', Icon: PackageIcon },
+  { name: 'sales', Icon: SalesIcon },
+  { name: 'admin', Icon: AdminIcon },
+] as const;
+
 export default function MainLayout() {
-  const { language } = useAppContext();
+  const { t } = useTranslation();
 
   return (
     <Tabs
-      tabBar={(props) => <FloatingTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { width: '100%', maxWidth: 720, alignSelf: 'center' },
+      }}
     >
-      <Tabs.Screen
-        name="home"
-        options={{
-          title: getTranslation('home', language),
-          tabBarIcon: ({ color }) => (
-            <HomeIcon color={color} width={22} height={22} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="inventory"
-        options={{
-          title: getTranslation('inventory', language),
-          tabBarIcon: ({ color }) => (
-            <InventoryIcon color={color} width={22} height={22} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="purchases"
-        options={{
-          title: 'Purchases',
-          tabBarIcon: ({ color }) => (
-            <PackageIcon color={color} width={22} height={22} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="sales"
-        options={{
-          title: getTranslation('sales', language),
-          tabBarIcon: ({ color }) => (
-            <SalesIcon color={color} width={22} height={22} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="admin"
-        options={{
-          title: getTranslation('admin', language),
-          tabBarIcon: ({ color }) => (
-            <AdminIcon color={color} width={22} height={22} />
-          ),
-        }}
-      />
+      {tabs.map(({ name, Icon }) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            title: t(name),
+            tabBarIcon: ({ color }) => <Icon color={color} width={22} height={22} />,
+          }}
+        />
+      ))}
     </Tabs>
   );
 }
