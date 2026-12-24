@@ -1,10 +1,11 @@
 import React from 'react';
+import type { ColorValue } from 'react-native';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 
 interface IconProps {
   width?: number;
   height?: number;
-  color?: string;
+  color?: ColorValue;
   strokeWidth?: number;
 }
 

@@ -1,6 +1,5 @@
-import { Tabs } from 'expo-router';
+import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
 import { AdminIcon, HomeIcon, InventoryIcon, PackageIcon, SalesIcon } from '@/components/icons';
 import { colors } from '@/constants/designSystem';
@@ -8,7 +7,7 @@ import { getTranslation } from '@/constants/i18n';
 import { useAppContext } from '@/context/AppContext';
 
 // ── Custom floating tab bar ──────────────────────────────────────────────────
-function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   return (
     <View style={tabBarStyles.wrapper}>
       <View style={tabBarStyles.container}>
@@ -18,18 +17,18 @@ function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           const isFocused = state.index === index;
 
           const onPress = () => {
-            const event = navigation.emit({
+            const event = emitter.emit({
               type: 'tabPress',
               target: route.key,
               canPreventDefault: true,
             });
             if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name, route.params);
+              navigateToTab(route.key);
             }
           };
 
           const onLongPress = () => {
-            navigation.emit({ type: 'tabLongPress', target: route.key });
+            emitter.emit({ type: 'tabLongPress', target: route.key });
           };
 
           // Render icon
@@ -153,7 +152,7 @@ export default function MainLayout() {
         name="home"
         options={{
           title: getTranslation('home', language),
-          tabBarIcon: ({ color }: { color: string }) => (
+          tabBarIcon: ({ color }) => (
             <HomeIcon color={color} width={22} height={22} />
           ),
         }}
@@ -162,7 +161,7 @@ export default function MainLayout() {
         name="inventory"
         options={{
           title: getTranslation('inventory', language),
-          tabBarIcon: ({ color }: { color: string }) => (
+          tabBarIcon: ({ color }) => (
             <InventoryIcon color={color} width={22} height={22} />
           ),
         }}
@@ -171,7 +170,7 @@ export default function MainLayout() {
         name="purchases"
         options={{
           title: 'Purchases',
-          tabBarIcon: ({ color }: { color: string }) => (
+          tabBarIcon: ({ color }) => (
             <PackageIcon color={color} width={22} height={22} />
           ),
         }}
@@ -180,7 +179,7 @@ export default function MainLayout() {
         name="sales"
         options={{
           title: getTranslation('sales', language),
-          tabBarIcon: ({ color }: { color: string }) => (
+          tabBarIcon: ({ color }) => (
             <SalesIcon color={color} width={22} height={22} />
           ),
         }}
@@ -189,7 +188,7 @@ export default function MainLayout() {
         name="admin"
         options={{
           title: getTranslation('admin', language),
-          tabBarIcon: ({ color }: { color: string }) => (
+          tabBarIcon: ({ color }) => (
             <AdminIcon color={color} width={22} height={22} />
           ),
         }}
