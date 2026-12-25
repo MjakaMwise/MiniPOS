@@ -115,6 +115,21 @@ test('a delivery gives the average cost of a piece, and cancelling it takes that
   );
 });
 
+test('cancelling a mistyped delivery brings back the cost there was, also after a sale', async () => {
+  for (const before of [null, 4000]) {
+    const t = await openTestShop();
+    await setCost(t, t.milk, before);
+    // KSh 50,000 typed in place of KSh 500
+    const item = { productId: t.milk, quantity: 10, lineTotalCents: 5_000_000 };
+    const id = await t.shop.write((db) =>
+      createPurchase(db, { supplierName: 'Dairy', otherCostsCents: 0, notes: '', items: [item] })
+    );
+    await t.shop.write((db) => createSale(db, twoMilk(t)));
+    await t.shop.write((db) => cancelPurchase(db, { id, reason: 'wrong amount' }));
+    assert.equal((await t.shop.read((db) => getProduct(db, t.milk))).costCents, before);
+  }
+});
+
 test('a stock correction needs a reason and is written down', async () => {
   const t = await openTestShop();
   const correct = (changes: object) =>

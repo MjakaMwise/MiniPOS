@@ -148,6 +148,11 @@ export const migrations: string[] = [
   ) STRICT;
   CREATE INDEX stock_corrections_by_product ON stock_corrections (product_id);
   `,
+  // What one piece cost before and after a delivery, so that a cancelled delivery leaves no trace
+  `
+  ALTER TABLE purchase_items ADD COLUMN cost_before_cents INTEGER CHECK (cost_before_cents >= 0);
+  ALTER TABLE purchase_items ADD COLUMN cost_after_cents INTEGER CHECK (cost_after_cents >= 0);
+  `,
 ];
 
 /** Brings the tables up to date, step by step. A step that fails leaves everything as it was. */

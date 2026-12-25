@@ -35,6 +35,9 @@ export interface PurchaseItem {
   productName: string;
   quantity: number;
   lineTotalCents: number | null;
+  /** The cost of one piece before and after the delivery. Before it can be unknown. */
+  costBeforeCents: number | null;
+  costAfterCents: number | null;
 }
 
 const COLUMNS = `id, created_at AS createdAt, supplier_name AS supplierName, total_cents AS totalCents,
@@ -55,7 +58,8 @@ export async function getPurchase(
   if (!purchase) return null;
   const items = await db.getAllAsync<PurchaseItem>(
     `SELECT id, product_id AS productId, product_name AS productName, quantity,
-       line_total_cents AS lineTotalCents
+       line_total_cents AS lineTotalCents, cost_before_cents AS costBeforeCents,
+       cost_after_cents AS costAfterCents
      FROM purchase_items WHERE purchase_id = ? ORDER BY id`,
     [id]
   );
@@ -98,14 +102,13 @@ export async function createPurchase(
   for (const { productId, quantity, lineTotalCents } of input.items) {
     const product = await getProduct(db, productId);
     await moveStock(db, product, quantity, now);
-    await db.runAsync('UPDATE products SET cost_cents = ? WHERE id = ?', [
-      averageCost(product.stockQuantity, product.costCents, quantity, lineTotalCents),
-      product.id,
-    ]);
+    const costAfter = averageCost(product.stockQuantity, product.costCents, quantity, lineTotalCents);
+    await db.runAsync('UPDATE products SET cost_cents = ? WHERE id = ?', [costAfter, product.id]);
     await db.runAsync(
-      `INSERT INTO purchase_items (purchase_id, product_id, product_name, quantity, line_total_cents)
-       VALUES (?, ?, ?, ?, ?)`,
-      [id, product.id, product.name, quantity, lineTotalCents]
+      `INSERT INTO purchase_items (purchase_id, product_id, product_name, quantity, line_total_cents,
+         cost_before_cents, cost_after_cents)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [id, product.id, product.name, quantity, lineTotalCents, product.costCents, costAfter]
     );
   }
   return id;
@@ -121,17 +124,19 @@ export async function cancelPurchase(
   const found = await getPurchase(db, id);
   if (!found) throw new ShopError('errRecordGone');
   if (found.purchase.cancelledAt !== null) throw new ShopError('errAlreadyCancelled');
-  for (const { productId, quantity, lineTotalCents } of found.items) {
+  for (const { productId, quantity, lineTotalCents, costBeforeCents, costAfterCents } of found.items) {
     if (productId === null) continue;
     const product = await getProduct(db, productId);
     if (product.stockQuantity < quantity) {
       throw new ShopError('errDeliverySold', { name: product.name, count: product.stockQuantity });
     }
     await moveStock(db, product, -quantity, now);
-    await db.runAsync('UPDATE products SET cost_cents = ? WHERE id = ?', [
-      costBeforeDelivery(product.stockQuantity, product.costCents, quantity, lineTotalCents),
-      product.id,
-    ]);
+    // When nothing has changed the cost since, it goes back to exactly what it was
+    const cost =
+      costAfterCents !== null && product.costCents === costAfterCents
+        ? costBeforeCents
+        : costBeforeDelivery(product.stockQuantity, product.costCents, quantity, lineTotalCents);
+    await db.runAsync('UPDATE products SET cost_cents = ? WHERE id = ?', [cost, product.id]);
   }
   await db.runAsync('UPDATE purchases SET cancelled_at = ?, cancel_reason = ? WHERE id = ?', [
     now,
