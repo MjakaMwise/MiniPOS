@@ -42,7 +42,7 @@ export default function PersonScreen() {
 function PersonForm({ person, onClose }: { person?: Staff; onClose: () => void }) {
   const styles = useStyles();
   const { t } = useTranslation();
-  const { shop, user } = useAppContext();
+  const { shop, user, signedIn } = useAppContext();
   const { saving, error, save } = useSaving();
   const [name, setName] = useState(person?.name ?? '');
   const [pin, setPin] = useState('');
@@ -61,6 +61,8 @@ function PersonForm({ person, onClose }: { person?: Staff; onClose: () => void }
     save(async () => {
       if (!person) await addCashier(shop, user.id, { name, pin }, randomBytes);
       else await updateStaff(shop, user.id, person.id, { name, pin, currentPin }, randomBytes);
+      // The new name counts from the next sale on, not only after signing in again
+      if (isMe) await signedIn({ ...user, name: name.trim() });
       onClose();
     });
   };
