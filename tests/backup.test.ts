@@ -5,6 +5,7 @@ import { backupFileName, checkBackup, countRecords, eraseRecords, loadBackup, ma
 import { correctStock } from '../database/products.ts';
 import { createPurchase } from '../database/purchases.ts';
 import { cancelSale, createSale } from '../database/sales.ts';
+import { migrate, migrations } from '../database/schema.ts';
 import { loadSettings, saveSettings } from '../database/settings.ts';
 import { createOwner, signIn } from '../database/staff.ts';
 import { hashing } from '../lib/pin.ts';
@@ -75,7 +76,7 @@ test('a file that is not a whole backup is refused before anything is touched', 
   const t = await busyShop();
   const text = await backupOf(t);
   const before = await everything(t);
-  type File = { app: string; tablesVersion: number; tables: Record<string, Record<string, unknown>[]> };
+  type File = { app: string; tablesVersion: number; createdAt: number; tables: Record<string, Record<string, unknown>[]> };
   const changed = (change: (file: File) => void) => {
     const file = JSON.parse(text) as File;
     change(file);
@@ -96,6 +97,9 @@ test('a file that is not a whole backup is refused before anything is touched', 
     ['errBackupBroken', changed((f) => (f.tables.products[0].stock_quantity = 'many'))],
     ['errBackupBroken', changed((f) => (f.tables.products[0].stock_quantity = -4))],
     ['errBackupBroken', changed((f) => (f.tables.products[0].name = ''))],
+    ['errBackupBroken', changed((f) => (f.tables.sales[0].created_at = 9e15))],
+    ['errBackupBroken', changed((f) => (f.tables.purchases[0].created_at = -1))],
+    ['errBackupBroken', changed((f) => (f.createdAt = 9e15))],
     ['errBackupBroken', changed((f) => (f.tables.products[1].id = f.tables.products[0].id))],
   ];
   for (const [key, bad] of refused) {
@@ -127,4 +131,22 @@ test('starting again empties the records and keeps the shop and its people', asy
 
 test('the file name tells the day and time', () => {
   assert.equal(backupFileName(new Date(2026, 0, 5, 9, 7)), 'minimartpos-backup-2026-01-05-0907.json');
+});
+
+test('a backup of an older version of the app is brought up to date', async () => {
+  const old = memoryDatabase();
+  await migrate(old, migrations.slice(0, 2));
+  await old.execAsync(`
+    INSERT INTO products (id, name, category, price_cents, stock_quantity, created_at, updated_at)
+      VALUES (4, 'Milk', '', 6000, 3, 1, 1);
+    INSERT INTO purchases (id, created_at, supplier_name, total_cents, item_count, notes)
+      VALUES (1, 1, 'Dairy', 4000, 1, '');
+    INSERT INTO purchase_items (purchase_id, product_id, product_name, quantity, line_total_cents)
+      VALUES (1, 4, 'Milk', 1, 4000);`);
+  const file = JSON.parse(await makeBackup(old, 'Duka', 5000));
+  const checked = await checkBackup(JSON.stringify({ ...file, tablesVersion: 2 }), memoryDatabase());
+  const phone = await openTestShop();
+  await loadBackup(phone.shop, checked);
+  assert.equal(await phone.count('purchase_items'), 1);
+  assert.equal(await phone.stock(4), 3);
 });

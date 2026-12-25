@@ -92,6 +92,11 @@ async function insertRows(db: SqlDatabase, table: Table, rows: Row[]): Promise<v
   );
 }
 
+/** The last moment a date can hold. A later one cannot be shown, and would break the page it is on. */
+const MAX_TIME = 8.64e15;
+const wrongTime = (table: string, column: string) =>
+  `SELECT 1 FROM ${table} WHERE ${column} NOT BETWEEN 0 AND ${MAX_TIME}`;
+
 // Each of these finds rows that the app can never have written. The tables check the rest.
 const IMPOSSIBLE = [
   `SELECT 1 FROM pragma_foreign_key_check`,
@@ -100,6 +105,11 @@ const IMPOSSIBLE = [
   `SELECT 1 FROM purchases WHERE trim(supplier_name) = '' OR total_cents > ${MAX_MONEY_CENTS}`,
   `SELECT 1 FROM sales WHERE subtotal_cents > ${MAX_MONEY_CENTS} OR subtotal_cents IS NOT
      (SELECT SUM(line_total_cents) FROM sale_items WHERE sale_id = sales.id)`,
+  wrongTime('sales', 'created_at'),
+  wrongTime('sales', 'cancelled_at'),
+  wrongTime('purchases', 'created_at'),
+  wrongTime('purchases', 'cancelled_at'),
+  wrongTime('stock_corrections', 'created_at'),
 ];
 
 /**
@@ -117,6 +127,9 @@ export async function checkBackup(text: string, trial: SqlDatabase): Promise<Che
   if (file?.app !== APP) throw new ShopError('errNotABackup');
   const { tables, tablesVersion, createdAt, shopName } = file;
   if (!Number.isInteger(tablesVersion) || tablesVersion! < 2) throw new ShopError('errBackupBroken');
+  if (!Number.isInteger(createdAt) || createdAt! < 0 || createdAt! > MAX_TIME) {
+    throw new ShopError('errBackupBroken');
+  }
   if (tablesVersion! > migrations.length) throw new ShopError('errBackupNewer');
 
   try {
@@ -134,7 +147,7 @@ export async function checkBackup(text: string, trial: SqlDatabase): Promise<Che
       if (await trial.getFirstAsync(query, [])) throw new Error(query);
     }
     return {
-      createdAt: Number(createdAt) || 0,
+      createdAt: createdAt!,
       shopName: String(shopName ?? ''),
       counts: await countRecords(trial),
       tables: await readTables(trial),
