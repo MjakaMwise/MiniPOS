@@ -48,7 +48,8 @@ Use Expo Go to try the app. To run a shop with it, build an app file (see below)
 npm run web
 ```
 
-It keeps your records too, in one tab at a time, and needs `localhost` or an `https` address. A
+It keeps your records too, in one tab at a time, and needs `localhost` or an `https` address. Once the
+online version is open it goes on without the internet, but a reload needs it again. A
 browser may clear its data, so keep real records on the phone. Reading barcodes with the camera needs
 the internet in some browsers.
 
